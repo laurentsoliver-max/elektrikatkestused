@@ -1,4 +1,4 @@
-// Kohalik server: pärib Elektrilevi ja Eleringi andmeid, salvestab ajalugu, serveerib kaardi.
+// Kohalik server: pärib Elektrilevi andmeid, salvestab ajalugu, serveerib kaardi.
 // Käivitamine: node server.js   (väliseid teeke pole vaja, Node 18+)
 const http = require('http');
 const fs = require('fs');
@@ -7,7 +7,6 @@ const path = require('path');
 const PORT = Number(process.env.PORT) || 8321;
 const REFRESH_MS = 10 * 60 * 1000; // Elektrilevi poole pöördume kõige tihemini iga 10 min
 const EL = 'https://rikkekaart.elektrilevi.ee/geoserver-api/';
-const ELERING = 'https://dashboard.elering.ee/api/';
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const FILES = {
   snapshot: path.join(DATA, 'snapshot.json'),
@@ -168,15 +167,6 @@ async function fetchElektrilevi() {
   };
 }
 
-async function fetchElering() {
-  const system = await getJson(ELERING + 'system/latest');
-  return {
-    time: system.data[0].timestamp * 1000,
-    consumption: system.data[0].consumption,
-    production: system.data[0].production,
-  };
-}
-
 // Ajalugu: üks kirje katkestuse kohta; tulevasi plaanilisi ei loeta enne, kui need algavad
 const history = readJson(FILES.history, { since: Date.now(), outages: {} });
 
@@ -214,7 +204,6 @@ function historyStats() {
 }
 
 let snapshot = readJson(FILES.snapshot, null);
-let elering = null;
 let errors = {};
 
 async function refreshElektrilevi() {
@@ -228,10 +217,6 @@ async function refreshElektrilevi() {
     errors.elektrilevi = e.message;
     console.error('Elektrilevi päring ebaõnnestus:', e.message);
   }
-}
-async function refreshElering() {
-  try { elering = await fetchElering(); delete errors.elering; }
-  catch (e) { errors.elering = e.message; console.error('Eleringi päring ebaõnnestus:', e.message); }
 }
 
 function schedule() {
@@ -319,7 +304,7 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(countyShapes()));
   } else if (url === '/api/data') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ snapshot, elering, history: historyStats(), errors }));
+    res.end(JSON.stringify({ snapshot, history: historyStats(), errors }));
   } else if (url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     fs.createReadStream(path.join(__dirname, 'public', 'index.html')).pipe(res);
@@ -333,8 +318,8 @@ const server = http.createServer((req, res) => {
 module.exports = {
   countyShapes,
   async collect() {
-    await Promise.all([refreshElektrilevi(), refreshElering()]);
-    return { snapshot, elering, history: historyStats(), errors };
+    await refreshElektrilevi();
+    return { snapshot, history: historyStats(), errors };
   },
 };
 if (process.env.NO_LISTEN) return;
@@ -347,6 +332,4 @@ server.on('error', (e) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Katkestuste monitor: http://localhost:${PORT}`);
   schedule();
-  refreshElering();
-  setInterval(refreshElering, 5 * 60 * 1000);
 });

@@ -57,8 +57,6 @@
   .kpi .badge { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--c, var(--ink)); background: color-mix(in srgb, var(--c, var(--ink)) 16%, transparent); }
   .kpi b { display: block; font-size: 24px; line-height: 1.1; }
   .kpi small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
-  .meter { display: grid; grid-template-columns: 14px 70px; gap: 2px 6px; align-items: center; font-size: 10px; color: var(--muted); }
-  .meter i { height: 6px; border-radius: 3px; display: block; background: var(--u); transition: width .8s; }
 
   #banner { position: fixed; z-index: 30; left: 50%; top: 90px; transform: translateX(-50%); padding: 10px 18px; border-color: var(--p); }
   #banner:empty { display: none; }
@@ -196,7 +194,6 @@
     .kpi .badge { width: 30px; height: 30px; border-radius: 10px; }
     .kpi b { font-size: 19px; }
     .kpi small { font-size: 10px; }
-    .meter { grid-template-columns: 10px 40px; }
   }
   @media (max-height: 720px) and (min-width: 1001px) {
     .detail .ring { width: 150px; height: 150px; margin: 6px auto; }
@@ -207,9 +204,8 @@
     body { height: auto; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px; }
     .top, .panel, .mapbar { position: static; width: auto; }
     .top { display: grid; grid-template-columns: 1fr 1fr; }
-    .brand, .top div.kpi { grid-column: 1 / -1; }
+    .brand { grid-column: 1 / -1; }
     .theme { margin-left: auto; }
-    .meter { grid-template-columns: 14px 1fr; min-width: 220px; }
     #map { position: relative; height: 62vh; flex: none; order: 1; border-radius: 18px; isolation: isolate; }
     .mapbar { order: 2; flex-wrap: wrap; }
     .panel { order: 3; max-height: 80vh; }
@@ -258,7 +254,7 @@
       <div id="history"></div>
     </div>
   </div>
-  <div class="src">Elektrilevi · Elering · OpenStreetMap — informatiivne</div>
+  <div class="src">Elektrilevi · OpenStreetMap — informatiivne</div>
 </aside>
 
 <div class="glass mapbar">
@@ -572,23 +568,17 @@ function countUp() {
 
 let introDone = false;
 function drawKpis() {
-  const { snapshot: s, elering: e } = data;
+  const { snapshot: s } = data;
   const of = (t) => s.outages.filter((o) => o.type === t);
   const sum = (list) => list.reduce((n, o) => n + o.customers, 0);
   const f = of('f'), p = of('p'), week = of('u').filter((o) => o.start <= Date.now() + 7 * DAY);
   const kpi = (key, icon, label, value, cls, go, extra = '', digits = 0) =>
     `<${go ? `button type="button" data-go="${go}"` : 'div'} class="glass kpi ${cls}"><span class="badge">${icon}</span><span><small>${label}</small><b data-key="${key}" data-num="${value}" data-digits="${digits}"></b></span>${extra}</${go ? 'button' : 'div'}>`;
-  let power = '';
-  if (e) {
-    const top = Math.max(e.consumption, e.production, 1);
-    power = `<div class="glass kpi" title="Tarbimine ${num(e.consumption)} MW, tootmine ${num(e.production)} MW"><span><small>Tarbimine / tootmine</small><span class="meter"><span>T</span><i style="width:${(e.consumption / top) * 100}%"></i><span>P</span><i style="width:${(e.production / top) * 100}%;background:#1baa5c"></i></span></span></div>`;
-  }
   $('kpis').innerHTML =
     kpi('off', ICON.bolt, 'Elektrita', sum(f) + sum(p), f.length ? 'f' : '', 'now') +
     kpi('f', ICON.alert, 'Rikkeid', f.length, 'f', 'now') +
     kpi('p', ICON.tool, 'Plaanilisi', p.length, 'p', 'now') +
-    kpi('u', ICON.calendar, '7 päeva', week.length, 'u', 'next') +
-    power;
+    kpi('u', ICON.calendar, '7 päeva', week.length, 'u', 'next');
   countUp();
   if (!introDone) {
     introDone = true;
@@ -773,7 +763,7 @@ async function load() {
     offline = false;
     if (!shapes.length && data.snapshot) shapes = await (await fetch('api/counties', { cache: 'no-cache' })).json();
     // Täisjoonistus ainult muutuse korral, ajad uuendab tick()
-    const key = JSON.stringify([data.snapshot?.updated, data.elering, data.errors, shapes.length]);
+    const key = JSON.stringify([data.snapshot?.updated, data.errors, shapes.length]);
     if (key !== lastKey) { lastKey = key; render(); }
   } catch {
     offline = true;
