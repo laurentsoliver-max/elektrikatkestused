@@ -169,15 +169,11 @@ async function fetchElektrilevi() {
 }
 
 async function fetchElering() {
-  const [system, price] = await Promise.all([
-    getJson(ELERING + 'system/latest'),
-    getJson(ELERING + 'nps/price/EE/current'),
-  ]);
+  const system = await getJson(ELERING + 'system/latest');
   return {
     time: system.data[0].timestamp * 1000,
     consumption: system.data[0].consumption,
     production: system.data[0].production,
-    price: price.data[0].price,
   };
 }
 
