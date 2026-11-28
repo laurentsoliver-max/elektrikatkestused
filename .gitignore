@@ -1,0 +1,10 @@
+# Avalikku hoidlasse läheb ainult rakenduse kood
+*
+!.gitignore
+!server.js
+!build.js
+!public/
+!public/index.html
+!.github/
+!.github/workflows/
+!.github/workflows/update.yml
