@@ -93,10 +93,22 @@
   .detail .place { font-size: 17px; white-space: normal; }
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; padding: 3px 10px; border-radius: 20px; background: color-mix(in srgb, var(--c) 18%, transparent); margin-bottom: 6px; }
   .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-  .detail .ring { width: 210px; height: 210px; margin: 12px auto; }
+  .detail { max-height: calc(100vh - 150px); overflow: auto; }
+  .detail .ring { width: 160px; height: 160px; margin: 8px auto; }
   .detail .ring circle { stroke-width: 6; }
   .detail .ring circle.val { filter: drop-shadow(0 0 5px var(--c)); }
-  .detail .ring .big { font-size: 38px; font-weight: 700; letter-spacing: -.02em; display: block; }
+  .detail .ring .big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; display: block; }
+  .places { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .places:empty { display: none; }
+  .places button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 10px; background: var(--soft); font-size: 12px; }
+  .places button:hover { box-shadow: inset 0 0 0 1px var(--c); }
+  .places b { display: flex; align-items: center; gap: 4px; }
+  .places .ico { width: 13px; height: 13px; color: var(--muted); }
+  .places .rest { font-size: 11px; color: var(--muted); text-align: center; }
+  .pm { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--c); border: 3px solid #fff; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 2px 8px rgb(0 0 0 / .4); transition: transform .2s, opacity .2s; animation: appear .4s backwards; }
+  .pm:hover, .pm.hot { transform: scale(1.25); }
+  .pm.dim { opacity: .4; }
+  .pm.dim.hot { opacity: 1; }
   .detail .ring .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; display: block; }
   .times { display: flex; justify-content: space-between; gap: 10px; }
   .times div:last-child { text-align: right; }
@@ -228,8 +240,8 @@
     .kpi small { font-size: 10px; }
   }
   @media (max-height: 720px) and (min-width: 1001px) {
-    .detail .ring { width: 150px; height: 150px; margin: 6px auto; }
-    .detail .ring .big { font-size: 28px; }
+    .detail .ring { width: 120px; height: 120px; margin: 4px auto; }
+    .detail .ring .big { font-size: 24px; }
     .detail { padding: 12px 16px; }
   }
   @media (max-width: 1000px) {
@@ -244,7 +256,9 @@
     #wx > #wxofficial { grid-column: 1; grid-row: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); padding: 8px 0 0; }
     #wxalert { grid-column: 1 / -1; }
     .panel { order: 3; max-height: 80vh; }
-    .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 94vh; overflow: auto; }
+    .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 50vh; overflow: auto; padding: 12px 14px; }
+    .detail .ring { width: 104px; height: 104px; margin: 0 auto; }
+    .detail .ring .big { font-size: 20px; }
   }
 </style>
 </head>
@@ -439,6 +453,7 @@ if (window.L) {
   partLayer = L.layerGroup().addTo(map);
   lineLayer = L.layerGroup().addTo(map);
   map.on('moveend', () => scheduleLines());
+  map.on('zoomend', () => drawMap());
   map.on('click', () => clearSelection());
 } else {
   $('map').textContent = 'Kaarditeeki ei õnnestunud laadida (kontrolli internetiühendust).';
@@ -453,13 +468,45 @@ const upcoming = () => data.snapshot.outages.filter((o) => o.type === 'u' && mat
 const current = () => data.snapshot.outages.filter((o) => o.type !== 'u' && matches(o))
   .sort((a, b) => a.type.localeCompare(b.type) || b.customers - a.customers);
 
+// Alates sellest suumist jaguneb käimasoleva katkestuse mull täpseteks asukohtadeks
+const SPLIT_ZOOM = 9, CLUSTER_PX = 30;
+const expanded = new Set();
+// Lähestikku punktid liidetakse suumi järgi; ring jääb suurima punkti päris asukohta
+function clusterPoints(points) {
+  const out = [];
+  for (const [lat, lon, n] of [...points].sort((a, b) => b[2] - a[2])) {
+    const at = map.project([lat, lon], map.getZoom());
+    const near = out.find((c) => c.at.distanceTo(at) < CLUSTER_PX);
+    if (near) { near.n += n; near.sites++; } else out.push({ lat, lon, at, n, sites: 1 });
+  }
+  return out;
+}
+
+function drawSpots(o, spots) {
+  expanded.add(o.id);
+  for (const s of spots) {
+    L.marker([s.lat, s.lon], {
+      icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="pm ${o.type}" data-id="${Number(o.id)}">${num(s.n)}</div>` }),
+      zIndexOffset: o.type === 'f' ? 500 : 0,
+    })
+      .bindTooltip(() => { const c = countdown(o); return `${esc(place(o))} · ${num(s.n)} klienti${s.sites > 1 ? ` · ${s.sites} kohta, suumi lähemale` : ''}<br>${c.ms === null ? c.label : `${c.label} ${shortLeft(c.ms)}`}`; }, { direction: 'top', offset: [0, -16] })
+      .on('click', () => { if (selected === o.id) map.flyTo([s.lat, s.lon], Math.min(17, map.getZoom() + 2)); else select(o.id); })
+      .on('mouseover', () => hot(o.id, true))
+      .on('mouseout', () => hot(o.id, false))
+      .addTo(markerLayer);
+  }
+}
+
 function drawMap() {
   if (!map || !data?.snapshot) return;
   markerLayer.clearLayers();
   markers.clear();
+  expanded.clear();
   let fresh = 0;
   const list = tab === 'next' ? upcoming() : current();
   for (const o of [...list].sort((a, b) => (a.type === 'f') - (b.type === 'f') || b.customers - a.customers)) {
+    const spots = o.type !== 'u' && map.getZoom() >= SPLIT_ZOOM ? clusterPoints(o.points || []) : [];
+    if (spots.length > 1 || (spots.length && map.getZoom() >= 11)) { drawSpots(o, spots); continue; }
     if (o.lat === null) continue;
     let m;
     if (o.type === 'u') { // sadu tulevasi: lihtsad ringid
@@ -470,7 +517,7 @@ function drawMap() {
         zIndexOffset: o.type === 'f' ? 500 : 0,
       });
     }
-    m.bindTooltip(() => { const c = countdown(o); return `${esc(place(o))} · ${c.ms === null ? c.label : `${c.label} ${shortLeft(c.ms)}`}`; }, { direction: 'top', offset: [0, o.type === 'u' ? -6 : -24] })
+    m.bindTooltip(() => { const c = countdown(o); return `${esc(place(o))} · ${num(o.customers)} klienti · ${c.ms === null ? c.label : `${c.label} ${shortLeft(c.ms)}`}<br>klõpsa, et näha täpset asukohta`; },{ direction: 'top', offset: [0, o.type === 'u' ? -6 : -24] })
       .on('click', () => select(o.id))
       .on('mouseover', () => hot(o.id, true))
       .on('mouseout', () => hot(o.id, false))
@@ -487,6 +534,7 @@ function hot(id, on) {
   const m = markers.get(id);
   const el = m?.getElement?.();
   (el?.querySelector('.om') || el)?.classList.toggle('hot', on);
+  document.querySelectorAll(`.pm[data-id="${Number(id)}"]`).forEach((x) => x.classList.toggle('hot', on));
   document.querySelectorAll(`.item[data-live="${Number(id)}"]`).forEach((x) => x.classList.toggle('hot', on));
 }
 for (const [type, on] of [['pointerover', true], ['pointerout', false]]) {
@@ -505,8 +553,9 @@ function drawSelection() {
     om?.classList.toggle('dim', selected !== null && id !== selected);
   }
   document.querySelectorAll('.item').forEach((el) => el.classList.toggle('sel', Number(el.dataset.live) === selected));
+  document.querySelectorAll('.pm').forEach((el) => el.classList.toggle('dim', selected !== null && Number(el.dataset.id) !== selected));
   const o = find(selected);
-  if (!o || !map) return;
+  if (!o || !map || expanded.has(o.id)) return; // jagatud katkestuse kohad on juba kaardil
   const points = o.points || [];
   for (const [lat, lon, n] of points) {
     L.circleMarker([lat, lon], { pane: 'points', radius: 8, color: cssVar(`--${o.type}`), weight: 4, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false, className: 'pt' })
@@ -527,10 +576,63 @@ function showCard(o) {
       <div><small>Lõpp</small><b>${clock(end)}</b><span>${dayName(end)}</span></div>
     </div>
     <div class="track"><i data-bar></i><em data-knob></em></div>
-    <div class="people" title="Mõjutatud kliente">${ICON.people}${num(o.customers)}</div></div>`;
+    <div class="people" title="Mõjutatud kliente">${ICON.people}${num(o.customers)}</div>
+    <ul class="places" id="places"></ul></div>`;
   $('card').hidden = false;
+  drawPlaces();
+  lookupPlaces();
   tick($('card'));
 }
+
+/* ---------- Kohanimed (OpenStreetMap Nominatim) ---------- */
+// Päritakse ainult valitud katkestuse kohad, kuni üks päring sekundis (teenuse tingimus); nimed jäävad brauserisse
+const PLACES_SHOWN = 6;
+let placeNames = {}, placeBusy = false;
+const placeFailed = new Set();
+try { placeNames = JSON.parse(localStorage.getItem('places-v1')) || {}; } catch {}
+const topPoints = (o) => [...(o.points || [])].sort((a, b) => b[2] - a[2]).slice(0, PLACES_SHOWN);
+
+function drawPlaces() {
+  const o = find(selected), box = $('places');
+  if (!o || !box) return;
+  const rest = (o.points || []).length - PLACES_SHOWN;
+  box.innerHTML = topPoints(o).map(([lat, lon, n]) => {
+    const key = `${lat},${lon}`;
+    const name = placeNames[key] || (placeFailed.has(key) ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'otsin kohanime…');
+    return `<li><button type="button" data-spot="${Number(lat)},${Number(lon)}" title="Näita kaardil"><span>${esc(name)}</span><b>${ICON.people}${num(n)}</b></button></li>`;
+  }).join('') + (rest > 0 ? `<li class="rest">ja veel ${rest} kohta kaardil</li>` : '');
+}
+
+async function lookupPlaces() {
+  if (placeBusy) return;
+  placeBusy = true;
+  for (;;) {
+    const o = find(selected);
+    const next = o && topPoints(o).find(([lat, lon]) => !placeNames[`${lat},${lon}`] && !placeFailed.has(`${lat},${lon}`));
+    if (!next) break;
+    const [lat, lon] = next, key = `${lat},${lon}`;
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=et&lat=${lat}&lon=${lon}`, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(res.status);
+      const a = (await res.json()).address || {};
+      const name = [a.road, a.neighbourhood || a.village || a.hamlet || a.isolated_dwelling || a.city_district || a.suburb || a.town || a.city].filter(Boolean).join(', ');
+      if (!name) throw new Error('nimeta');
+      placeNames[key] = name;
+      try { localStorage.setItem('places-v1', JSON.stringify(Object.fromEntries(Object.entries(placeNames).slice(-500)))); } catch {}
+    } catch {
+      placeFailed.add(key);
+    }
+    drawPlaces();
+    await new Promise((r) => setTimeout(r, 1100));
+  }
+  placeBusy = false;
+}
+$('card').addEventListener('click', (ev) => {
+  const spot = ev.target.closest('[data-spot]');
+  if (!spot || !map) return;
+  map.flyTo(spot.dataset.spot.split(',').map(Number), 16, { duration: .8 });
+  if (!wide()) $('map').scrollIntoView({ behavior: 'smooth' });
+});
 
 function clearSelection() {
   selected = null;
