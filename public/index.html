@@ -186,6 +186,16 @@
   .wxsrc a, .src a { color: inherit; }
   .wxpt { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--ink); text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 3px var(--card); white-space: nowrap; }
   .wxpt i { display: inline-block; font-style: normal; }
+  /* kokku volditud: ainult ajariba ja üks tekstirida, kiht jääb kaardile */
+  #wx.folded { width: min(560px, calc(100vw - 452px)); grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 10px; gap: 4px 10px; }
+  #wx.folded .seg, #wx.folded .wxscale, #wx.folded > #wxofficial, #wx.folded .wxsrc, #wx.folded #wxbars small, #wx.folded #wxbars .limit, #wx.folded #wxread br { display: none; }
+  #wx.folded .wxtime { grid-area: 1 / 1; align-items: center; }
+  #wx.folded .wxhead { grid-area: 1 / 2; }
+  #wx.folded #wxread { grid-area: 2 / 1 / auto / -1; min-height: 0; font-size: 12px; }
+  #wx.folded #wxbars { height: 30px; padding: 0; }
+  #wx.folded #wxbars button { height: 30px; }
+  #wx.folded #wxbars button.hit::before { content: none; }
+  #wx.folded .lvl::before { content: " · "; }
 
   /* liikumine */
   .panel { animation: slidein .6s cubic-bezier(.2, .9, .2, 1) backwards; }
@@ -255,6 +265,7 @@
     #wx { position: static; width: auto; max-height: none; order: 2; flex: none; grid-template-columns: minmax(0, 1fr); }
     #wx > #wxofficial { grid-column: 1; grid-row: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); padding: 8px 0 0; }
     #wxalert { grid-column: 1 / -1; }
+    #wx.folded { width: auto; grid-template-columns: minmax(0, 1fr) auto; }
     .panel { order: 3; max-height: 80vh; }
     .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 50vh; overflow: auto; padding: 12px 14px; }
     .detail .ring { width: 104px; height: 104px; margin: 0 auto; }
@@ -321,7 +332,8 @@
       <button type="button" data-metric="rain" aria-pressed="false">Vihm</button>
       <button type="button" data-metric="snow" aria-pressed="false">Lumi</button>
     </div>
-    <button type="button" class="round" id="wxclose" aria-label="Sulge ilmakiht">✕</button>
+    <button type="button" class="round" id="wxfold" aria-expanded="true">▾</button>
+    <button type="button" class="round" id="wxclose" aria-label="Sulge ilmakiht" title="Sulge ilmakiht">✕</button>
   </div>
   <div id="wxread" aria-live="polite">laen ilmaprognoosi…</div>
   <div class="wxtime">
@@ -1112,7 +1124,7 @@ function drawWxPanel() {
   $('wxread').innerHTML = `<b>${esc(dayName(from))} ${clock(from)}–${clock(from + STEP * HOUR)}</b> · `
     + (peak < m.min && m.none ? `${m.none} lähema 4 päeva jooksul.`
       : cur.value < 0.05 ? 'Eestis sadu pole.'
-        : `${m.what} <b>${num(cur.value, m.digits)} ${m.unit}</b>${cur.worst.length ? ` (${esc(cur.worst.join(', '))})` : ''}<br>${cur.level ? `<b>${cur.level}. taseme hoiatuspiir ületatud</b>` : 'alla hoiatuspiiri'}`);
+        : `${m.what} <b>${num(cur.value, m.digits)} ${m.unit}</b>${cur.worst.length ? ` (${esc(cur.worst.join(', '))})` : ''}<br><span class="lvl">${cur.level ? `<b>${cur.level}. taseme hoiatuspiir ületatud</b>` : 'alla hoiatuspiiri'}</span>`);
   let day = '';
   $('wxbars').innerHTML = all.map((s, i) => {
     const t = stepStart(i), key = dayKey(t);
@@ -1189,6 +1201,20 @@ function showWeather(on) {
   if (map && wide()) map.flyToBounds(ESTONIA, { paddingTopLeft: [40, 110], paddingBottomRight: [430, on ? $('wx').offsetHeight + 80 : 70], duration: .8 });
 }
 
+// Pienendatud olek jääb brauserisse meelde
+function foldWeather(folded) {
+  $('wx').classList.toggle('folded', folded);
+  const b = $('wxfold'), text = folded ? 'Ava ilmaaken' : 'Pienenda ilmaaken';
+  b.textContent = folded ? '▴' : '▾';
+  b.title = text;
+  b.setAttribute('aria-label', text);
+  b.setAttribute('aria-expanded', !folded);
+  try { localStorage.setItem('wx-folded', folded ? '1' : ''); } catch {}
+}
+let wxFolded = false;
+try { wxFolded = Boolean(localStorage.getItem('wx-folded')); } catch {}
+foldWeather(wxFolded);
+$('wxfold').addEventListener('click', () => foldWeather(!$('wx').classList.contains('folded')));
 $('wxtoggle').addEventListener('click', () => showWeather(!wxOn));
 $('wxclose').addEventListener('click', () => showWeather(false));
 $('wxplay').addEventListener('click', () => playWeather(!wxTimer));
