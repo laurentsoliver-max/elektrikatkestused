@@ -206,6 +206,27 @@ function historyStats() {
 let snapshot = readJson(FILES.snapshot, null);
 let errors = {};
 
+// Ilmateenistuse ametlikud hoiatused (brauser neid otse pärida ei saa, CORS puudub)
+let warnings = null;
+async function refreshWarnings() {
+  try {
+    const res = await fetch('https://www.ilmateenistus.ee/ilma_andmed/xml/hoiatus.php', {
+      headers: { 'User-Agent': 'outage-monitor-local/0.1' },
+      signal: AbortSignal.timeout(30000),
+    });
+    const xml = await res.text();
+    if (!res.ok || !xml.includes('<warnings')) throw new Error(`HTTP ${res.status}`);
+    const decode = (s) => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e]);
+    warnings = [...xml.matchAll(/<warning>([\s\S]*?)<\/warning>/g)].map(([, body]) => {
+      const tag = (name) => decode(body.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1] || '').trim();
+      return { area: tag('area_est'), text: tag('content_est') };
+    }).filter((w) => w.area && w.text);
+  } catch (e) {
+    warnings = null; // leht näitab, et hoiatusi ei saadud
+    console.error('Ilmahoiatuste päring ebaõnnestus:', e.message);
+  }
+}
+
 async function refreshElektrilevi() {
   try {
     snapshot = await fetchElektrilevi();
@@ -304,7 +325,7 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(countyShapes()));
   } else if (url === '/api/data') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ snapshot, history: historyStats(), errors }));
+    res.end(JSON.stringify({ snapshot, history: historyStats(), errors, warnings }));
   } else if (url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     fs.createReadStream(path.join(__dirname, 'public', 'index.html')).pipe(res);
@@ -318,8 +339,8 @@ const server = http.createServer((req, res) => {
 module.exports = {
   countyShapes,
   async collect() {
-    await refreshElektrilevi();
-    return { snapshot, history: historyStats(), errors };
+    await Promise.all([refreshElektrilevi(), refreshWarnings()]);
+    return { snapshot, history: historyStats(), errors, warnings };
   },
 };
 if (process.env.NO_LISTEN) return;
@@ -332,4 +353,6 @@ server.on('error', (e) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Katkestuste monitor: http://localhost:${PORT}`);
   schedule();
+  refreshWarnings();
+  setInterval(refreshWarnings, REFRESH_MS);
 });

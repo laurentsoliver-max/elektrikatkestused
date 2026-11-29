@@ -12,13 +12,13 @@
     color-scheme: light;
     --page: #eef0f3; --card: #ffffff; --glass: rgb(255 255 255 / .82); --ink: #101218; --ink2: #4a4f5c; --muted: #767c8a;
     --line: rgb(16 18 24 / .1); --soft: rgb(16 18 24 / .05); --shadow: 0 10px 30px rgb(15 20 40 / .16);
-    --f: #e34948; --p: #eda100; --u: #2a78d6; --grid: #7b3fb5;
+    --f: #e34948; --p: #eda100; --u: #2a78d6; --grid: #7b3fb5; --wx: #6f45c9;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --page: #0b0d12; --card: #171a22; --glass: rgb(20 23 31 / .8); --ink: #f2f4f8; --ink2: #bcc2cf; --muted: #8b92a3;
     --line: rgb(255 255 255 / .1); --soft: rgb(255 255 255 / .06); --shadow: 0 14px 40px rgb(0 0 0 / .5);
-    --p: #c98500; --u: #3987e5; --grid: #c08cf0;
+    --p: #c98500; --u: #3987e5; --grid: #c08cf0; --wx: #a98bff;
   }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; overflow: hidden; font: 14px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; background: var(--page); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -143,6 +143,38 @@
   .more { width: 100%; padding: 10px; border-radius: 12px; background: var(--soft); }
   .src { font-size: 10px; color: var(--muted); text-align: center; padding: 6px; border-top: 1px solid var(--line); }
 
+  /* ilmakiht */
+  .wx { --c: var(--wx); }
+  #wxalert { border-color: var(--wx); }
+  #wxalert b { font-size: 14px; }
+  #wxtoggle[aria-pressed=true] { background: color-mix(in srgb, var(--wx) 28%, transparent); font-weight: 600; }
+  #wx { position: fixed; z-index: 12; left: 14px; bottom: 70px; width: min(940px, calc(100vw - 452px)); max-height: calc(100vh - 190px); overflow: auto; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 8px 14px; align-content: start; animation: rise .35s backwards; }
+  #wx > * { grid-column: 1; }
+  #wx > #wxofficial { grid-column: 2; grid-row: 1 / span 5; max-height: 200px; overflow: auto; }
+  body:has(#card:not([hidden])) #wx { display: none !important; }
+  .wxscale { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); }
+  .wxscale i { width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--wx) 5%, transparent), var(--wx)); }
+  .wxhead { display: flex; gap: 8px; align-items: center; }
+  .wxhead .seg { flex: 1; }
+  #wxread { font-size: 13px; color: var(--ink2); min-height: 36px; }
+  #wxread b { color: var(--ink); }
+  .wxtime { display: flex; gap: 8px; align-items: flex-start; }
+  #wxbars { flex: 1; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 70px; padding-bottom: 16px; }
+  #wxbars button { position: relative; height: 54px; display: flex; align-items: flex-end; border-radius: 4px; min-width: 0; }
+  #wxbars button:hover, #wxbars button[aria-pressed=true] { background: var(--soft); box-shadow: inset 0 0 0 1px var(--wx); }
+  #wxbars i { width: 100%; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--wx) 38%, transparent); }
+  #wxbars button.hit i { background: var(--wx); }
+  #wxbars button.hit::before { content: "!"; position: absolute; top: -2px; left: 0; right: 0; font-size: 10px; font-weight: 800; color: var(--ink); }
+  #wxbars small { position: absolute; top: 56px; left: 0; font-size: 10px; color: var(--muted); white-space: nowrap; }
+  #wxbars .limit { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink); pointer-events: none; }
+  #wxofficial { font-size: 12px; color: var(--ink2); border-left: 1px solid var(--line); padding-left: 12px; }
+  #wxofficial p { margin: 4px 0; }
+  #wxofficial summary { cursor: pointer; }
+  .wxsrc { font-size: 10px; color: var(--muted); }
+  .wxsrc a, .src a { color: inherit; }
+  .wxpt { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--ink); text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 3px var(--card); white-space: nowrap; }
+  .wxpt i { display: inline-block; font-style: normal; }
+
   /* liikumine */
   .panel { animation: slidein .6s cubic-bezier(.2, .9, .2, 1) backwards; }
   .mapbar { animation: rise .6s .2s backwards; }
@@ -208,6 +240,9 @@
     .theme { margin-left: auto; }
     #map { position: relative; height: 62vh; flex: none; order: 1; border-radius: 18px; isolation: isolate; }
     .mapbar { order: 2; flex-wrap: wrap; }
+    #wx { position: static; width: auto; max-height: none; order: 2; flex: none; grid-template-columns: minmax(0, 1fr); }
+    #wx > #wxofficial { grid-column: 1; grid-row: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); padding: 8px 0 0; }
+    #wxalert { grid-column: 1 / -1; }
     .panel { order: 3; max-height: 80vh; }
     .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 94vh; overflow: auto; }
   }
@@ -223,6 +258,7 @@
     <button class="theme" id="theme" type="button"></button>
   </div>
   <div id="kpis"></div>
+  <button type="button" class="glass kpi wx" id="wxalert" hidden></button>
 </div>
 <div id="banner" class="glass" role="status"></div>
 
@@ -254,15 +290,34 @@
       <div id="history"></div>
     </div>
   </div>
-  <div class="src">Elektrilevi · OpenStreetMap — informatiivne</div>
+  <div class="src">Elektrilevi · OpenStreetMap · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> · Keskkonnaagentuur — informatiivne</div>
 </aside>
 
 <div class="glass mapbar">
   <button class="chip" id="reset" type="button"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Kogu Eesti</button>
+  <button class="chip" id="wxtoggle" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18zM9 21l1-1M14 21l1-1"/></svg>Ilm</button>
   <label class="chip"><input type="checkbox" id="showlines" checked>Liinid</label>
   <button class="chip" id="refresh" type="button" title="Avab GitHubi, kus saab uuenduse kohe käivitada (ainult lehe omanik)" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/></svg><span>Uuenda kohe</span></button>
   <span id="linesinfo"></span>
 </div>
+<section class="glass" id="wx" aria-label="Ilmaprognoos" hidden>
+  <div class="wxhead">
+    <div class="seg" id="wxmetric">
+      <button type="button" data-metric="wind" aria-pressed="true">Tuul</button>
+      <button type="button" data-metric="rain" aria-pressed="false">Vihm</button>
+      <button type="button" data-metric="snow" aria-pressed="false">Lumi</button>
+    </div>
+    <button type="button" class="round" id="wxclose" aria-label="Sulge ilmakiht">✕</button>
+  </div>
+  <div id="wxread" aria-live="polite">laen ilmaprognoosi…</div>
+  <div class="wxtime">
+    <button type="button" class="round" id="wxplay" aria-label="Mängi prognoos läbi">▶</button>
+    <div id="wxbars"></div>
+  </div>
+  <div class="wxscale"><span id="wxmin"></span><i></i><span id="wxmax"></span></div>
+  <div id="wxofficial"></div>
+  <div class="wxsrc">Mudelprognoos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). „!“ ja tasemed on arvutatud Keskkonnaagentuuri hoiatuspiiride järgi, see ei ole ametlik hoiatus.</div>
+</section>
 <div class="glass detail" id="card" hidden></div>
 
 <script>
@@ -361,6 +416,7 @@ $('theme').addEventListener('click', () => {
   const flip = () => {
     setTheme(theme);
     render();
+    drawWeather(); // kihi värv sõltub teemast
     if (map) { linesBox = ''; loadLines(); } // liinide värv sõltub teemast
   };
   try { localStorage.setItem('theme', theme); } catch {}
@@ -374,7 +430,7 @@ const wide = () => innerWidth > 1000;
 const padding = (extraLeft = 0) => wide() ? { paddingTopLeft: [40 + extraLeft, 110], paddingBottomRight: [430, 70] } : { padding: [20, 20] };
 let map, markerLayer, partLayer, lineLayer;
 if (window.L) {
-  map = L.map('map', { zoomControl: false });
+  map = L.map('map', { zoomControl: false, zoomSnap: 0.25 });
   map.fitBounds(ESTONIA, padding());
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(map);
   map.createPane('grid').style.zIndex = 390;   // liinid katkestuste all
@@ -763,8 +819,8 @@ async function load() {
     offline = false;
     if (!shapes.length && data.snapshot) shapes = await (await fetch('api/counties', { cache: 'no-cache' })).json();
     // Täisjoonistus ainult muutuse korral, ajad uuendab tick()
-    const key = JSON.stringify([data.snapshot?.updated, data.errors, shapes.length]);
-    if (key !== lastKey) { lastKey = key; render(); }
+    const key = JSON.stringify([data.snapshot?.updated, data.errors, shapes.length, data.warnings]);
+    if (key !== lastKey) { lastKey = key; render(); drawWeather(); }
   } catch {
     offline = true;
     $('banner').textContent = 'Monitori server ei vasta';
@@ -773,7 +829,293 @@ async function load() {
   clearTimeout(loadTimer);
   loadTimer = setTimeout(load, data?.snapshot && shapes.length ? (waiting ? 10000 : 60000) : 5000);
 }
+/* ---------- Ilmakiht ---------- */
+// Võrgustik üle Eesti (read lõunast põhja, veerud läänest itta); servad ulatuvad üle piiri, et värv hajuks
+const GRID = { s: 57.2, n: 60, w: 21, e: 28.9, rows: 9, cols: 12 };
+const GRID_POINTS = Array.from({ length: GRID.rows * GRID.cols }, (_, i) => ({
+  lat: +(GRID.s + Math.floor(i / GRID.cols) * (GRID.n - GRID.s) / (GRID.rows - 1)).toFixed(3),
+  lon: +(GRID.w + (i % GRID.cols) * (GRID.e - GRID.w) / (GRID.cols - 1)).toFixed(3),
+}));
+const STEP = 3, STEPS = 32; // 3 tunni kaupa, 4 päeva
+const METRIC = {
+  wind: { title: 'Tugev tuul', what: 'puhangud kuni', unit: 'm/s', none: '', min: 6, max: 28, digits: 0, limit: 15 },
+  rain: { title: 'Tugev vihm', what: `vihma kuni`, unit: `mm / ${STEP} h`, none: 'Vihma pole oodata', min: 0.2, max: 20, digits: 1 },
+  snow: { title: 'Tugev lumesadu', what: 'lund kuni', unit: `cm / ${STEP} h`, none: 'Lund pole oodata', min: 0.2, max: 8, digits: 1 },
+};
+let weather = null, wxError = false, wxOn = false, wxMetric = 'wind', wxStep = 0, wxTimer = null, wxFirst = null;
+let wxImage = null, wxLabels = null;
+if (map) {
+  Object.assign(map.createPane('wx').style, { zIndex: 350, pointerEvents: 'none' });
+  map.createPane('wxlabels').style.zIndex = 580; // katkestuste märkide all
+  wxLabels = L.layerGroup().addTo(map);
+  map.on('zoomend', () => { if (wxOn) drawWxMap(); });
+}
+
+// Hoiatustasemed Keskkonnaagentuuri maismaa kriteeriumide järgi (uuendatud 01.01.2020)
+function hazardLevels({ gust, rain, snow }) {
+  const out = {
+    wind: gust.map((v) => v >= 30 ? 3 : v >= 23 ? 2 : v >= 15 ? 1 : 0),
+    rain: rain.map((v) => v >= 50 ? 3 : v >= 30 ? 2 : v >= 20 ? 1 : 0),
+    snow: snow.map(() => 0),
+  };
+  // Kui mõne ajaakna summa ületab piiri, märgitakse kõik selle akna sajused tunnid
+  const mark = (key, values, hours, min, level, ok = () => true) => {
+    for (let s = 0; s + hours <= values.length; s++) {
+      if (values.slice(s, s + hours).reduce((a, b) => a + b, 0) < min) continue;
+      for (let i = s; i < s + hours; i++) if (values[i] > 0 && ok(i)) out[key][i] = Math.max(out[key][i], level);
+    }
+  };
+  mark('rain', rain, 12, 25, 1); mark('rain', rain, 12, 50, 2); mark('rain', rain, 12, 70, 3);
+  mark('snow', snow, 12, 10, 1); mark('snow', snow, 6, 10, 2); mark('snow', snow, 12, 20, 2);
+  mark('snow', snow, 12, 7, 1, (i) => gust[i] >= 12); mark('snow', snow, 6, 7, 2, (i) => gust[i] >= 15); // tuisk
+  return out;
+}
+
+async function loadWeather() {
+  const KEY = 'weather-v1';
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  try {
+    if (!raw || Date.now() - raw.fetched > HOUR) {
+      const query = new URLSearchParams({
+        latitude: GRID_POINTS.map((p) => p.lat), longitude: GRID_POINTS.map((p) => p.lon),
+        hourly: 'wind_gusts_10m,wind_direction_10m,rain,showers,snowfall',
+        wind_speed_unit: 'ms', timeformat: 'unixtime', past_hours: 12, forecast_hours: STEP * STEPS + 12,
+      });
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`);
+      if (!res.ok) throw new Error(res.status);
+      const list = await res.json();
+      raw = {
+        fetched: Date.now(),
+        time: list[0].hourly.time,
+        points: list.map(({ hourly: h }) => ({
+          gust: h.wind_gusts_10m.map((v) => v ?? 0), dir: h.wind_direction_10m,
+          rain: h.rain.map((v, i) => (v ?? 0) + (h.showers[i] ?? 0)), snow: h.snowfall.map((v) => v ?? 0),
+        })),
+      };
+      try { localStorage.setItem(KEY, JSON.stringify(raw)); } catch {}
+    }
+    weather = { ...raw, points: raw.points.map((p, i) => ({ ...GRID_POINTS[i], ...p, level: hazardLevels(p) })) };
+    wxError = false;
+  } catch {
+    wxError = true; // vana prognoos jääb ekraanile
+  }
+  drawWeather();
+}
+
+function inShape(lat, lon, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Iga punkti ja 3 h sammu väärtus; maakond on ainult Eesti maismaal asuvatel punktidel
+function prepareWeather() {
+  const first = Math.max(0, weather.time.findIndex((t) => t * 1000 > Date.now() - HOUR));
+  wxFirst = first;
+  for (const p of weather.points) {
+    if (shapes.length && p.county === undefined) p.county = shapes.find((s) => inShape(p.lat, p.lon, s.ring))?.name || null;
+    p.steps = Array.from({ length: STEPS }, (_, i) => {
+      const a = first + i * STEP, b = a + STEP;
+      const cut = (list) => list.slice(a, b);
+      const max = (list) => Math.max(0, ...cut(list));
+      const sum = (list) => cut(list).reduce((s, v) => s + v, 0);
+      const gust = max(p.gust);
+      return { wind: gust, rain: sum(p.rain), snow: sum(p.snow), dir: p.dir[a + Math.max(0, cut(p.gust).indexOf(gust))],
+        level: { wind: max(p.level.wind), rain: max(p.level.rain), snow: max(p.level.snow) } };
+    });
+  }
+}
+const stepStart = (i) => weather.time[Math.min(weather.time.length - 1, wxFirst + i * STEP)] * 1000;
+const land = () => weather.points.filter((p) => p.county);
+
+// Eesti maismaa suurim väärtus ja tase ühel ajasammul
+function summary(i, metric = wxMetric) {
+  let value = 0, level = 0;
+  const counties = new Map();
+  for (const p of land()) {
+    const s = p.steps[i];
+    value = Math.max(value, s[metric]);
+    level = Math.max(level, s.level[metric]);
+    counties.set(p.county, Math.max(counties.get(p.county) || 0, s[metric]));
+  }
+  const worst = [...counties].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n.replace(' maakond', 'maa'));
+  return { value, level, worst };
+}
+
+const nowText = () => new Date().toLocaleString('sv-SE', { timeZone: TZ }).slice(0, 16);
+// Kehtivad ametlikud hoiatused; lõpuaeg on teksti viimane kuupäev (Eesti aeg)
+const officialWarnings = () => data?.warnings?.filter((w) => {
+  const end = w.text.match(/\d{4}-\d\d-\d\d \d\d:\d\d/g)?.at(-1);
+  return !end || end >= nowText();
+});
+const onWater = (w) => /laht|lahe|meri|mere|järv/i.test(w.area);
+
+function drawAlert() {
+  let best = null;
+  if (weather && shapes.length) {
+    for (const metric of Object.keys(METRIC)) {
+      const steps = Array.from({ length: STEPS }, (_, i) => ({ i, ...summary(i, metric) })).filter((s) => s.level);
+      if (!steps.length) continue;
+      const level = Math.max(...steps.map((s) => s.level));
+      const peak = steps.reduce((a, b) => b.value > a.value ? b : a);
+      const found = { metric, level, step: steps[0].i, peak };
+      if (!best || level > best.level || (level === best.level && found.step < best.step)) best = found;
+    }
+  }
+  const official = officialWarnings()?.filter((w) => !onWater(w)) || [];
+  const box = $('wxalert');
+  box.hidden = !best && !official.length;
+  if (box.hidden) return;
+  let label, text;
+  if (best) {
+    const m = METRIC[best.metric], t = stepStart(best.step);
+    const when = (ms) => ms <= Date.now() ? 'praegu' : `${dayName(ms)} ${clock(ms)}`;
+    const peakText = `${num(best.peak.value, m.digits)} ${m.unit}`;
+    label = `Eelhoiatus · ${m.title.toLocaleLowerCase('et')} · ${best.level}. tase`;
+    text = `${best.peak.i === best.step ? `${when(t)} · kuni ${peakText}` : `alates ${when(t)} · tipp ${peakText} ${when(stepStart(best.peak.i))}`} · ${best.peak.worst.join(', ')}`;
+    box.dataset.metric = best.metric; box.dataset.step = best.peak.i;
+  } else {
+    label = 'Ametlik ilmahoiatus';
+    text = official.map((w) => w.area).join(', ');
+    delete box.dataset.metric; delete box.dataset.step;
+  }
+  box.innerHTML = `<span class="badge">${ICON.alert}</span><span><small>${esc(label)}</small><b>${esc(text)}</b></span>`;
+}
+
+function drawWxPanel() {
+  const official = officialWarnings();
+  const row = (w) => `<p><b>${esc(w.area)}</b>: ${esc(w.text)}</p>`;
+  if (!official) $('wxofficial').textContent = 'Ametlikke hoiatusi ei õnnestunud laadida.';
+  else {
+    const onLand = official.filter((w) => !onWater(w)), water = official.filter(onWater);
+    const open = $('wxofficial').querySelector('details')?.open;
+    $('wxofficial').innerHTML = `<b>Ametlikud hoiatused</b>${onLand.map(row).join('') || '<p>Maismaal hoiatusi pole.</p>'}`
+      + (water.length ? `<details${open ? ' open' : ''}><summary>Merel ja järvedel: ${water.length}</summary>${water.map(row).join('')}</details>` : '');
+  }
+  if (!weather || !shapes.length) {
+    $('wxread').textContent = wxError ? 'Ilmaprognoosi ei õnnestunud laadida.' : 'laen ilmaprognoosi…';
+    $('wxbars').innerHTML = '';
+    return;
+  }
+  const m = METRIC[wxMetric], all = Array.from({ length: STEPS }, (_, i) => summary(i));
+  $('wxmin').textContent = num(m.min, 1);
+  $('wxmax').textContent = `${m.max}+ ${m.unit}${m.limit ? ` · katkendjoon: hoiatuspiir ${m.limit}` : ''}`;
+  const peak = Math.max(0, ...all.map((s) => s.value));
+  const top = Math.max(peak, m.limit ? m.limit * 1.2 : m.max / 4);
+  const cur = all[wxStep], from = stepStart(wxStep);
+  $('wxread').innerHTML = `<b>${esc(dayName(from))} ${clock(from)}–${clock(from + STEP * HOUR)}</b> · `
+    + (peak < m.min && m.none ? `${m.none} lähema 4 päeva jooksul.`
+      : cur.value < 0.05 ? 'Eestis sadu pole.'
+        : `${m.what} <b>${num(cur.value, m.digits)} ${m.unit}</b>${cur.worst.length ? ` (${esc(cur.worst.join(', '))})` : ''}<br>${cur.level ? `<b>${cur.level}. taseme hoiatuspiir ületatud</b>` : 'alla hoiatuspiiri'}`);
+  let day = '';
+  $('wxbars').innerHTML = all.map((s, i) => {
+    const t = stepStart(i), key = dayKey(t);
+    // Päeva silt ainult siis, kui järgmise sildini on piisavalt ruumi
+    const label = key !== day && (i > 0 || dayKey(stepStart(3)) === key) ? `<small>${esc(dayName(t))}</small>` : '';
+    day = key;
+    const tip = `${dayName(t)} ${clock(t)}: ${num(s.value, m.digits)} ${m.unit}${s.level ? `, ${s.level}. tase` : ''}`;
+    return `<button type="button" data-step="${i}" class="${s.level ? 'hit' : ''}" aria-pressed="${i === wxStep}" title="${esc(tip)}" aria-label="${esc(tip)}"><i style="height:${s.value > 0.05 ? Math.max(2, (s.value / top) * 100) : 0}%"></i>${label}</button>`;
+  }).join('') + (m.limit ? `<span class="limit" style="top:${54 - (m.limit / top) * 54}px"></span>` : '');
+}
+
+function drawWxMap() {
+  if (!map) return;
+  wxLabels.clearLayers();
+  if (!wxOn || !weather) { wxImage?.remove(); wxImage = null; return; }
+  const m = METRIC[wxMetric], W = 160, H = 110;
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const ctx = canvas.getContext('2d'), img = ctx.createImageData(W, H);
+  const rgb = cssVar('--wx').match(/\w\w/g).map((x) => parseInt(x, 16));
+  const val = (r, c) => weather.points[r * GRID.cols + c].steps[wxStep][wxMetric];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // Bilineaarne interpoleerimine nelja lähima võrgupunkti vahel
+      const gx = (x / (W - 1)) * (GRID.cols - 1), gy = (1 - y / (H - 1)) * (GRID.rows - 1);
+      const c = Math.min(GRID.cols - 2, Math.floor(gx)), r = Math.min(GRID.rows - 2, Math.floor(gy)), fx = gx - c, fy = gy - r;
+      const v = val(r, c) * (1 - fx) * (1 - fy) + val(r, c + 1) * fx * (1 - fy) + val(r + 1, c) * (1 - fx) * fy + val(r + 1, c + 1) * fx * fy;
+      const strength = Math.min(1, Math.max(0, (v - m.min) / (m.max - m.min))) ** 0.7;
+      const edge = Math.min(1, gx, gy, GRID.cols - 1 - gx, GRID.rows - 1 - gy);
+      img.data.set([...rgb, Math.round(strength * edge * 200)], (y * W + x) * 4);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const url = canvas.toDataURL();
+  if (wxImage) wxImage.setUrl(url);
+  else wxImage = L.imageOverlay(url, [[GRID.s, GRID.w], [GRID.n, GRID.e]], { pane: 'wx' }).addTo(map);
+  const sparse = map.getZoom() < 6.75;
+  weather.points.forEach((p, i) => {
+    if (!p.county || (sparse && (i % GRID.cols + Math.floor(i / GRID.cols)) % 2)) return;
+    const s = p.steps[wxStep];
+    if (wxMetric !== 'wind' && s[wxMetric] < m.min) return;
+    // Nool näitab, kuhu tuul puhub
+    const arrow = wxMetric === 'wind' ? `<i style="transform:rotate(${s.dir + 180}deg)">↑</i>` : '';
+    L.marker([p.lat, p.lon], { pane: 'wxlabels', keyboard: false, icon: L.divIcon({ className: 'wxpt', iconSize: [40, 18], html: `${arrow}${num(s[wxMetric], m.digits)}` }) })
+      .bindTooltip(`${esc(p.county)}<br>puhangud ${num(s.wind)} m/s<br>vihm ${num(s.rain, 1)} mm · lumi ${num(s.snow, 1)} cm`, { direction: 'top' })
+      .addTo(wxLabels);
+  });
+}
+
+function drawWeather() {
+  if (weather) prepareWeather();
+  drawAlert();
+  if (!wxOn) { drawWxMap(); return; }
+  drawWxPanel();
+  if (weather && shapes.length) drawWxMap();
+}
+
+function playWeather(on) {
+  clearInterval(wxTimer);
+  wxTimer = on ? setInterval(() => { wxStep = (wxStep + 1) % STEPS; drawWxPanel(); drawWxMap(); }, 900) : null;
+  $('wxplay').textContent = on ? '❚❚' : '▶';
+}
+
+function showWeather(on) {
+  wxOn = on;
+  $('wx').hidden = !on;
+  $('wxtoggle').setAttribute('aria-pressed', on);
+  if (!on) playWeather(false);
+  else {
+    clearSelection();
+    if (!weather || Date.now() - weather.fetched > HOUR) loadWeather();
+  }
+  drawWeather();
+  // Arvutiekraanil jääb Eesti ilmaakna kohale
+  if (map && wide()) map.flyToBounds(ESTONIA, { paddingTopLeft: [40, 110], paddingBottomRight: [430, on ? $('wx').offsetHeight + 80 : 70], duration: .8 });
+}
+
+$('wxtoggle').addEventListener('click', () => showWeather(!wxOn));
+$('wxclose').addEventListener('click', () => showWeather(false));
+$('wxplay').addEventListener('click', () => playWeather(!wxTimer));
+$('wxmetric').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-metric]');
+  if (!b) return;
+  wxMetric = b.dataset.metric;
+  document.querySelectorAll('[data-metric]:not(#wxalert)').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  drawWeather();
+});
+$('wxbars').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-step]');
+  if (!b) return;
+  playWeather(false);
+  wxStep = Number(b.dataset.step);
+  drawWeather();
+  $('wxbars').querySelector(`[data-step="${wxStep}"]`)?.focus();
+});
+$('wxalert').addEventListener('click', () => {
+  const { metric, step } = $('wxalert').dataset;
+  playWeather(false);
+  showWeather(true);
+  if (metric) { wxStep = Number(step); $('wxmetric').querySelector(`[data-metric="${metric}"]`).click(); }
+  if (!wide()) $('map').scrollIntoView({ behavior: 'smooth' });
+});
+
 load();
+loadWeather();
+setInterval(loadWeather, 10 * 60000); // uus päring ainult siis, kui salvestatu on üle tunni vana
 setInterval(tick, 1000);
 if (map) loadLines();
 </script>
