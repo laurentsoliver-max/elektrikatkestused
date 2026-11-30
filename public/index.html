@@ -109,6 +109,8 @@
   .pm:hover, .pm.hot { transform: scale(1.25); }
   .pm.dim { opacity: .4; }
   .pm.dim.hot { opacity: 1; }
+  .pmsum { position: absolute; width: max-content; transform: translate(-50%, -46px); padding: 3px 11px; border-radius: 20px; border: 2px solid var(--c); background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700; box-shadow: var(--shadow); animation: appear .4s backwards; }
+  .pmsum.dim { opacity: .4; }
   .detail .ring .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; display: block; }
   .times { display: flex; justify-content: space-between; gap: 10px; }
   .times div:last-child { text-align: right; }
@@ -496,12 +498,19 @@ function clusterPoints(points) {
 
 function drawSpots(o, spots) {
   expanded.add(o.id);
+  if (spots.length > 1) { // kogusumma silt põhjapoolseima ringi kohal, muidu näeb ainult osasid
+    const north = spots.reduce((a, b) => b.lat > a.lat ? b : a);
+    L.marker([north.lat, north.lon], {
+      icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pmsum ${o.type}" data-id="${Number(o.id)}">Kokku ${num(o.customers)} klienti</div>` }),
+      zIndexOffset: 1000,
+    }).on('click', () => select(o.id)).addTo(markerLayer);
+  }
   for (const s of spots) {
     L.marker([s.lat, s.lon], {
       icon: L.divIcon({ className: '', iconSize: [30, 30], iconAnchor: [15, 15], html: `<div class="pm ${o.type}" data-id="${Number(o.id)}">${num(s.n)}</div>` }),
       zIndexOffset: o.type === 'f' ? 500 : 0,
     })
-      .bindTooltip(() => { const c = countdown(o); return `${esc(place(o))} · ${num(s.n)} klienti${s.sites > 1 ? ` · ${s.sites} kohta, suumi lähemale` : ''}<br>${c.ms === null ? c.label : `${c.label} ${shortLeft(c.ms)}`}`; }, { direction: 'top', offset: [0, -16] })
+      .bindTooltip(() => { const c = countdown(o); return `${esc(place(o))} · siin ${num(s.n)} klienti, kokku ${num(o.customers)}${s.sites > 1 ? `<br>${s.sites} kohta, suumi lähemale` : ''}<br>${c.ms === null ? c.label : `${c.label} ${shortLeft(c.ms)}`}`; }, { direction: 'top', offset: [0, -16] })
       .on('click', () => { if (selected === o.id) map.flyTo([s.lat, s.lon], Math.min(17, map.getZoom() + 2)); else select(o.id); })
       .on('mouseover', () => hot(o.id, true))
       .on('mouseout', () => hot(o.id, false))
@@ -565,7 +574,7 @@ function drawSelection() {
     om?.classList.toggle('dim', selected !== null && id !== selected);
   }
   document.querySelectorAll('.item').forEach((el) => el.classList.toggle('sel', Number(el.dataset.live) === selected));
-  document.querySelectorAll('.pm').forEach((el) => el.classList.toggle('dim', selected !== null && Number(el.dataset.id) !== selected));
+  document.querySelectorAll('.pm, .pmsum').forEach((el) => el.classList.toggle('dim', selected !== null && Number(el.dataset.id) !== selected));
   const o = find(selected);
   if (!o || !map || expanded.has(o.id)) return; // jagatud katkestuse kohad on juba kaardil
   const points = o.points || [];
@@ -588,7 +597,7 @@ function showCard(o) {
       <div><small>Lõpp</small><b>${clock(end)}</b><span>${dayName(end)}</span></div>
     </div>
     <div class="track"><i data-bar></i><em data-knob></em></div>
-    <div class="people" title="Mõjutatud kliente">${ICON.people}${num(o.customers)}</div>
+    <div class="people" title="Mõjutatud kliente">${ICON.people}${num(o.customers)} klienti kokku</div>
     <ul class="places" id="places"></ul></div>`;
   $('card').hidden = false;
   drawPlaces();
@@ -608,11 +617,12 @@ function drawPlaces() {
   const o = find(selected), box = $('places');
   if (!o || !box) return;
   const rest = (o.points || []).length - PLACES_SHOWN;
+  const restCustomers = (o.points || []).reduce((s, p) => s + p[2], 0) - topPoints(o).reduce((s, p) => s + p[2], 0);
   box.innerHTML = topPoints(o).map(([lat, lon, n]) => {
     const key = `${lat},${lon}`;
     const name = placeNames[key] || (placeFailed.has(key) ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'otsin kohanime…');
     return `<li><button type="button" data-spot="${Number(lat)},${Number(lon)}" title="Näita kaardil"><span>${esc(name)}</span><b>${ICON.people}${num(n)}</b></button></li>`;
-  }).join('') + (rest > 0 ? `<li class="rest">ja veel ${rest} kohta kaardil</li>` : '');
+  }).join('') + (rest > 0 ? `<li class="rest">ja veel ${rest} kohas ${num(restCustomers)} klienti (vaata kaardilt)</li>` : '');
 }
 
 async function lookupPlaces() {
