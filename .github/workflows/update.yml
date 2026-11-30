@@ -1,8 +1,8 @@
 name: Uuenda monitori
 
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'   # iga 15 min; GitHub võib hilineda
+  # Iga 15 min käivitab selle Cloudflare Worker "katkestuste-ajastaja" (workflow_dispatch).
+  # GitHubi oma ajakava ei kasutata: see hilines ja koos Workeriga pärib andmeid liiga tihti.
   workflow_dispatch:
   push:
     branches: [main]
