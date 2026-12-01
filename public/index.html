@@ -127,7 +127,6 @@
   .chip input { accent-color: var(--grid); margin: 0; }
   #linesinfo { font-size: 11px; color: var(--muted); padding-right: 8px; display: flex; gap: 8px; align-items: center; }
   #linesinfo:empty { display: none; }
-  #refresh.wait .ico { animation: spin 1s linear infinite; }
   .linekey { display: inline-block; width: 18px; border-top: 3px solid var(--grid); vertical-align: middle; }
   .linekey.minor { border-top-width: 1.5px; } .linekey.cable { border-top-style: dashed; border-top-width: 2px; }
 
@@ -324,7 +323,6 @@
   <button class="chip" id="reset" type="button"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Kogu Eesti</button>
   <button class="chip" id="wxtoggle" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18zM9 21l1-1M14 21l1-1"/></svg>Ilm</button>
   <label class="chip"><input type="checkbox" id="showlines" checked>Liinid</label>
-  <button class="chip" id="refresh" type="button" title="Avab GitHubi, kus saab uuenduse kohe käivitada (ainult lehe omanik)" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7"/></svg><span>Uuenda kohe</span></button>
   <span id="linesinfo"></span>
 </div>
 <section class="glass" id="wx" aria-label="Ilmaprognoos" hidden>
@@ -468,7 +466,7 @@ if (window.L) {
   lineLayer = L.layerGroup().addTo(map);
   map.on('moveend', () => scheduleLines());
   map.on('zoomend', () => drawMap());
-  map.on('click', () => clearSelection());
+  map.on('click', () => closeSelection());
 } else {
   $('map').textContent = 'Kaarditeeki ei õnnestunud laadida (kontrolli internetiühendust).';
 }
@@ -660,6 +658,19 @@ function clearSelection() {
   selected = null;
   $('card').hidden = true;
   drawSelection();
+}
+
+// Kogu Eesti vaade; avatud ilmaaken jääb kaardi alla serva
+function homeView() {
+  const room = wide() && wxOn ? { paddingTopLeft: [40, 110], paddingBottomRight: [430, $('wx').offsetHeight + 80] } : padding();
+  map?.flyToBounds(ESTONIA, { ...room, duration: .8 });
+}
+
+// Kasutaja sulgeb akna (✕, Esc, klõps tühjale kaardile): suum tagasi
+function closeSelection() {
+  if (selected === null) return;
+  clearSelection();
+  homeView();
 }
 
 function select(id) {
@@ -893,45 +904,21 @@ document.addEventListener('click', (ev) => {
     const shape = shapes.find((c) => c.name === t.dataset.county);
     if (shape && map) map.flyToBounds(shape.ring, { ...padding(), duration: .8 });
   } else if (t.id === 'more') { nextLimit += 60; drawNext(); tick($('next')); }
-  else if (t.id === 'close') clearSelection();
+  else if (t.id === 'close') closeSelection();
   else {
     select(Number(t.dataset.live));
     if (!wide()) $('map').scrollIntoView({ behavior: 'smooth' });
   }
 });
-addEventListener('keydown', (ev) => { if (ev.key === 'Escape') clearSelection(); });
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeSelection(); });
 $('search').addEventListener('input', () => { nextLimit = 60; render(); });
 $('reset').addEventListener('click', () => {
   $('search').value = '';
   clearSelection();
   render();
-  map?.flyToBounds(ESTONIA, { ...padding(), duration: .8 });
+  homeView();
 });
 addEventListener('resize', () => { if (tab === 'stats' && data?.snapshot) drawChart(); });
-
-/* ---------- Uuenda kohe (veebiversioon) ---------- */
-// Avalikus lehes ei tohi olla GitHubi võtit, seega käivitab omanik uuenduse GitHubi lehel
-const RUN_PAGE = 'https://github.com/laurentsoliver-max/elektrikatkestused/actions/workflows/update.yml';
-let waiting = null; // { since: andmete aeg vajutuse hetkel, until: millal ootamine lõpeb }
-function refreshLabel(text, busy = false) {
-  $('refresh').querySelector('span').textContent = text;
-  $('refresh').classList.toggle('wait', busy);
-}
-function checkWaiting() {
-  if (!waiting) return;
-  const arrived = data?.snapshot && data.snapshot.updated > waiting.since;
-  if (!arrived && Date.now() < waiting.until) return;
-  waiting = null;
-  refreshLabel(arrived ? 'Uuendatud ✓' : 'Uuenda kohe');
-  if (arrived) setTimeout(() => { if (!waiting) refreshLabel('Uuenda kohe'); }, 4000);
-}
-$('refresh').hidden = !STATIC;
-$('refresh').addEventListener('click', () => {
-  window.open(RUN_PAGE, '_blank', 'noopener');
-  waiting = { since: data?.snapshot?.updated || 0, until: Date.now() + 5 * 60000 };
-  refreshLabel('Ootan: vajuta Run workflow', true);
-  load();
-});
 
 let lastKey = '', offline = false, loadTimer;
 async function load() {
@@ -949,9 +936,8 @@ async function load() {
     offline = true;
     $('banner').textContent = 'Monitori server ei vasta';
   }
-  checkWaiting();
   clearTimeout(loadTimer);
-  loadTimer = setTimeout(load, data?.snapshot && shapes.length ? (waiting ? 10000 : 60000) : 5000);
+  loadTimer = setTimeout(load, data?.snapshot && shapes.length ? 60000 : 5000);
 }
 /* ---------- Ilmakiht ---------- */
 // Võrgustik üle Eesti (read lõunast põhja, veerud läänest itta); servad ulatuvad üle piiri, et värv hajuks
@@ -1208,7 +1194,7 @@ function showWeather(on) {
   }
   drawWeather();
   // Arvutiekraanil jääb Eesti ilmaakna kohale
-  if (map && wide()) map.flyToBounds(ESTONIA, { paddingTopLeft: [40, 110], paddingBottomRight: [430, on ? $('wx').offsetHeight + 80 : 70], duration: .8 });
+  if (wide()) homeView();
 }
 
 // Pienendatud olek jääb brauserisse meelde
