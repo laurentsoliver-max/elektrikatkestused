@@ -95,6 +95,14 @@
   .detail { position: fixed; z-index: 25; left: 14px; bottom: 70px; width: 340px; padding: 18px; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); border-top: 4px solid var(--c); }
   .detail .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
   .detail .place { font-size: 17px; white-space: normal; }
+  .detail .btns { display: flex; gap: 6px; flex: none; }
+  .detail .mini { display: none; color: var(--ink2); font-size: 12px; font-weight: 600; }
+  .detail.min { padding-top: 10px; padding-bottom: 10px; }
+  .detail.min > div > :not(.head) { display: none; }
+  .detail.min .title { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .detail.min .pill { margin: 0; }
+  .detail.min .place { font-size: 15px; }
+  .detail.min .mini { display: block; flex-basis: 100%; }
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; padding: 3px 10px; border-radius: 20px; background: color-mix(in srgb, var(--c) 18%, transparent); margin-bottom: 6px; }
   .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
   .detail { max-height: calc(100vh - 150px); overflow: auto; }
@@ -265,16 +273,25 @@
     .top { display: grid; grid-template-columns: 1fr 1fr; }
     .brand { grid-column: 1 / -1; }
     .theme { margin-left: auto; }
-    #map { position: relative; height: 62vh; flex: none; order: 1; border-radius: 18px; isolation: isolate; }
+    #map { position: relative; height: 75vh; height: 75svh; flex: none; order: 1; border-radius: 18px; isolation: isolate; }
     .mapbar { order: 2; flex-wrap: wrap; }
     #wx { position: static; width: auto; max-height: none; order: 2; flex: none; grid-template-columns: minmax(0, 1fr); }
     #wx > #wxofficial { grid-column: 1; grid-row: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); padding: 8px 0 0; }
     #wxalert { grid-column: 1 / -1; }
     #wx.folded { width: auto; grid-template-columns: minmax(0, 1fr) auto; }
     .panel { order: 3; max-height: 80vh; }
-    .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 50vh; overflow: auto; padding: 12px 14px; }
-    .detail .ring { width: 104px; height: 104px; margin: 0 auto; }
-    .detail .ring .big { font-size: 20px; }
+    .detail { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 38vh; overflow: auto; padding: 10px 12px; }
+    .detail .place { font-size: 15px; }
+    .detail .pill { margin-bottom: 3px; }
+    .detail .sum { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin-top: 6px; }
+    .detail .ring { width: 76px; height: 76px; margin: 0; }
+    .detail .ring .big { font-size: 14px; }
+    .detail .ring .lbl { font-size: 9px; letter-spacing: .05em; }
+    .detail .times b { font-size: 16px; }
+    .detail .track { margin: 8px 0 8px; }
+    .detail .people { font-size: 14px; }
+    .detail .places { margin-top: 6px; }
+    .detail .places button { padding: 5px 8px; }
   }
 </style>
 </head>
@@ -596,17 +613,20 @@ function showCard(o) {
   const end = endOf(o);
   $('card').className = `glass detail ${o.type}`;
   $('card').innerHTML = `<div data-live="${Number(o.id)}" class="${o.type}">
-    <div class="head"><div><span class="pill"><i></i>${KIND[o.type]}</span><div class="place">${esc(place(o))}</div></div>
-      <button type="button" class="round" id="close" aria-label="Sulge">✕</button></div>
+    <div class="head"><div class="title" id="fold" title="Ava / voldi kokku"><span class="pill"><i></i>${KIND[o.type]}</span><div class="place">${esc(place(o))}</div><span class="mini"><span data-short></span> · ${num(o.customers)} klienti</span></div>
+      <div class="btns"><button type="button" class="round" id="minimize" aria-label="Voldi kokku"></button>
+      <button type="button" class="round" id="close" aria-label="Sulge">✕</button></div></div>
+    <div class="sum">
     ${ring('<span><span class="big" data-long></span><span class="lbl" data-lbl></span></span>')}
     <div class="times">
       <div><small>Algus</small><b>${clock(o.start)}</b><span>${dayName(o.start)}</span></div>
       <div><small>Lõpp</small><b>${clock(end)}</b><span>${dayName(end)}</span></div>
-    </div>
+    </div></div>
     <div class="track"><i data-bar></i><em data-knob></em></div>
     <div class="people" title="Mõjutatud kliente">${ICON.people}${num(o.customers)} klienti kokku</div>
     <ul class="places" id="places"></ul></div>`;
   $('card').hidden = false;
+  setCardMin(cardMin);
   drawPlaces();
   lookupPlaces();
   tick($('card'));
@@ -656,7 +676,18 @@ async function lookupPlaces() {
   }
   placeBusy = false;
 }
+// Kokkuvolditud aken: ainult üks rida, katkestus jääb kaardil valituks
+let cardMin = false;
+try { cardMin = localStorage.getItem('card-min') === '1'; } catch {}
+function setCardMin(on) {
+  cardMin = on;
+  $('card').classList.toggle('min', on);
+  const b = $('minimize');
+  if (b) { b.textContent = on ? '▴' : '▾'; b.setAttribute('aria-label', on ? 'Ava' : 'Voldi kokku'); }
+  try { localStorage.setItem('card-min', on ? '1' : '0'); } catch {}
+}
 $('card').addEventListener('click', (ev) => {
+  if (ev.target.closest('#minimize') || (cardMin && ev.target.closest('#fold'))) { setCardMin(!cardMin); return; }
   const spot = ev.target.closest('[data-spot]');
   if (!spot || !map) return;
   map.flyTo(spot.dataset.spot.split(',').map(Number), 16, { duration: .8 });
