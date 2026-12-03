@@ -57,6 +57,10 @@
   .kpi .badge { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--c, var(--ink)); background: color-mix(in srgb, var(--c, var(--ink)) 16%, transparent); }
   .kpi b { display: block; font-size: 24px; line-height: 1.1; }
   .kpi small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .eye { align-self: flex-start; color: var(--muted); margin-left: -4px; }
+  .kpi .eye .ico { width: 15px; height: 15px; }
+  .kpi.off { opacity: .5; }
+  .kpi.off .badge { filter: grayscale(1); }
 
   #banner { position: fixed; z-index: 30; left: 50%; top: 90px; transform: translateX(-50%); padding: 10px 18px; border-color: var(--p); }
   #banner:empty { display: none; }
@@ -358,6 +362,8 @@ const ICON = {
   alert: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></svg>',
   tool: '<svg class="ico" viewBox="0 0 24 24"><path d="M14.5 6a4 4 0 0 0 5 5L11 19.5a2.1 2.1 0 0 1-3-3zM14.5 6a4 4 0 0 1 4-3l-2.5 3 2 2 3-2.5a4 4 0 0 1-2 4.5"/></svg>',
   calendar: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  eye: '<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n, d = 0) => Number(n).toLocaleString('et-EE', { maximumFractionDigits: d });
@@ -477,7 +483,10 @@ const matches = (o) => {
 };
 const upcoming = () => data.snapshot.outages.filter((o) => o.type === 'u' && matches(o) && (!days || o.start <= Date.now() + days * DAY))
   .sort((a, b) => a.start - b.start);
-const current = () => data.snapshot.outages.filter((o) => o.type !== 'u' && matches(o))
+// Rikete (f) ja plaaniliste (p) kiht: loenduri vajutus peidab/näitab kaardil ja nimekirjas
+const hiddenTypes = new Set();
+try { for (const t of JSON.parse(localStorage.getItem('hidden-types') || '[]')) if (t === 'f' || t === 'p') hiddenTypes.add(t); } catch {}
+const current = () => data.snapshot.outages.filter((o) => o.type !== 'u' && !hiddenTypes.has(o.type) && matches(o))
   .sort((a, b) => a.type.localeCompare(b.type) || b.customers - a.customers);
 
 // Alates sellest suumist jaguneb käimasoleva katkestuse mull täpseteks asukohtadeks
@@ -765,10 +774,14 @@ function drawKpis() {
   const f = of('f'), p = of('p'), week = of('u').filter((o) => o.start <= Date.now() + 7 * DAY);
   const kpi = (key, icon, label, value, cls, go, extra = '', digits = 0) =>
     `<${go ? `button type="button" data-go="${go}"` : 'div'} class="glass kpi ${cls}"><span class="badge">${icon}</span><span><small>${label}</small><b data-key="${key}" data-num="${value}" data-digits="${digits}"></b></span>${extra}</${go ? 'button' : 'div'}>`;
+  const layer = (t, icon, label, value) => {
+    const off = hiddenTypes.has(t);
+    return `<button type="button" data-layer="${t}" aria-pressed="${!off}" title="${off ? 'Näita' : 'Peida'} kaardil" class="glass kpi ${t}${off ? ' off' : ''}"><span class="badge">${icon}</span><span><small>${label}</small><b data-key="${t}" data-num="${value}"></b></span><span class="eye">${off ? ICON.eyeOff : ICON.eye}</span></button>`;
+  };
   $('kpis').innerHTML =
     kpi('off', ICON.bolt, 'Elektrita', sum(f) + sum(p), f.length ? 'f' : '', 'now') +
-    kpi('f', ICON.alert, 'Rikkeid', f.length, 'f', 'now') +
-    kpi('p', ICON.tool, 'Plaanilisi', p.length, 'p', 'now') +
+    layer('f', ICON.alert, 'Rikkeid', f.length) +
+    layer('p', ICON.tool, 'Plaanilisi', p.length) +
     kpi('u', ICON.calendar, '7 päeva', week.length, 'u', 'next');
   countUp();
   if (!introDone) {
@@ -892,9 +905,14 @@ function openTab(name) {
 }
 
 document.addEventListener('click', (ev) => {
-  const t = ev.target.closest('[data-tab], [data-go], [data-days], [data-county], #more, #close, .item');
+  const t = ev.target.closest('[data-tab], [data-go], [data-layer], [data-days], [data-county], #more, #close, .item');
   if (!t) return;
-  if (t.dataset.tab) openTab(t.dataset.tab);
+  if (t.dataset.layer) {
+    const type = t.dataset.layer;
+    if (hiddenTypes.has(type)) hiddenTypes.delete(type); else hiddenTypes.add(type);
+    try { localStorage.setItem('hidden-types', JSON.stringify([...hiddenTypes])); } catch {}
+    render();
+  } else if (t.dataset.tab) openTab(t.dataset.tab);
   else if (t.dataset.go) openTab(t.dataset.go);
   else if (t.dataset.days) {
     days = Number(t.dataset.days); nextLimit = 60;
