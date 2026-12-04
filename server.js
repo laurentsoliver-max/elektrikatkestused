@@ -320,6 +320,12 @@ const server = http.createServer((req, res) => {
       console.error('Liinide päring ebaõnnestus:', e.message);
       send(e.status || 502, { error: e.message });
     }).finally(() => linesActive--);
+  } else if (url === '/api/sites') {
+    // Saitide nimekiri on ainult kohalik fail (data/sites.json), avalikku veebi see ei lähe
+    const file = path.join(DATA, 'sites.json');
+    if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(res);
   } else if (url === '/api/counties') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(countyShapes()));
@@ -328,7 +334,11 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({ snapshot, history: historyStats(), errors, warnings }));
   } else if (url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    fs.createReadStream(path.join(__dirname, 'public', 'index.html')).pipe(res);
+    // Kohalik lisakiht (saidid/kiht.js), kui see fail selles arvutis olemas on
+    let html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+    const extra = path.join(__dirname, 'saidid', 'kiht.js');
+    if (fs.existsSync(extra)) html = html.replace('</body>', `<script>${fs.readFileSync(extra, 'utf8')}</script>\n</body>`);
+    res.end(html);
   } else {
     res.writeHead(404);
     res.end();
